@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../core/models/ci_result.dart';
-import '../../core/theme/app_theme.dart';
+import '../../../domain/entities/distribution_plot_spec.dart';
+import '../../theme/app_theme.dart';
 import 'distribution_painter.dart';
 
 class DistributionChartWidget extends StatefulWidget {
-  final CiResult result;
+  final DistributionPlotSpec spec;
 
-  const DistributionChartWidget({super.key, required this.result});
+  const DistributionChartWidget({super.key, required this.spec});
 
   @override
   State<DistributionChartWidget> createState() =>
@@ -16,61 +16,48 @@ class DistributionChartWidget extends StatefulWidget {
 class _DistributionChartWidgetState extends State<DistributionChartWidget> {
   bool _showActualScale = true;
 
-  bool get _isPositiveOnly =>
-      widget.result.distType == DistributionType.chiSquare ||
-      widget.result.distType == DistributionType.fisherF;
-
   (String, String) _getDistributionHeader() {
-    switch (widget.result.distType) {
+    final spec = widget.spec;
+    switch (spec.distType) {
       case DistributionType.normal:
         return _showActualScale &&
-                widget.result.testValue == null &&
-                !widget.result.isSampleSizeMode
+                spec.canToggleActualScale &&
+                spec.pointEstimate != null
             ? (
                 'Sampling Distribution',
-                'N(${widget.result.pointEstimate.toStringAsFixed(2)}, SE²)',
+                'N(${spec.pointEstimate!.toStringAsFixed(2)}, SE²)',
               )
             : ('Standard Normal Distribution', 'Z ~ N(0, 1)');
       case DistributionType.studentT:
-        return _showActualScale && widget.result.testValue == null
-            ? (
-                'Sample Mean Distribution',
-                't(df = ${widget.result.degreesOfFreedom})',
-              )
+        return _showActualScale && spec.canToggleActualScale
+            ? ('Sample Mean Distribution', 't(df = ${spec.degreesOfFreedom})')
             : (
                 'Student\'s t-Distribution',
-                'T ~ t(df = ${widget.result.degreesOfFreedom})',
+                'T ~ t(df = ${spec.degreesOfFreedom})',
               );
       case DistributionType.chiSquare:
-        return (
-          'Chi-Square Distribution',
-          'χ²(df = ${widget.result.degreesOfFreedom})',
-        );
+        return ('Chi-Square Distribution', 'χ²(df = ${spec.degreesOfFreedom})');
       case DistributionType.fisherF:
         return (
           'Fisher\'s F-Distribution',
-          'F(d₁ = ${widget.result.degreesOfFreedom}, d₂ = ${widget.result.degreesOfFreedom2})',
+          'F(d₁ = ${spec.degreesOfFreedom}, d₂ = ${spec.degreesOfFreedom2})',
         );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final spec = widget.spec;
     final colorScheme = Theme.of(context).colorScheme;
-    final canToggleScale =
-        widget.result.testValue == null &&
-        !widget.result.isSampleSizeMode &&
-        !_isPositiveOnly;
-
     final (distTitle, distFormula) = _getDistributionHeader();
 
-    final acceptLabel = widget.result.isProbabilityMode
-        ? 'Target Probability (${((1 - widget.result.alpha) * 100).toStringAsFixed(2)}%)'
-        : 'Confidence / Accept (${((1 - widget.result.alpha) * 100).toStringAsFixed(1)}%)';
+    final acceptLabel = spec.isProbabilityMode
+        ? 'Target Probability (${((1 - spec.alpha) * 100).toStringAsFixed(2)}%)'
+        : 'Confidence / Accept (${((1 - spec.alpha) * 100).toStringAsFixed(1)}%)';
 
-    final rejectLabel = widget.result.isProbabilityMode
-        ? 'Complement Area (${(widget.result.alpha * 100).toStringAsFixed(2)}%)'
-        : 'Critical Region (α = ${widget.result.alpha.toStringAsFixed(3)})';
+    final rejectLabel = spec.isProbabilityMode
+        ? 'Complement Area (${(spec.alpha * 100).toStringAsFixed(2)}%)'
+        : 'Critical Region (α = ${spec.alpha.toStringAsFixed(3)})';
 
     return Card(
       child: Padding(
@@ -104,7 +91,7 @@ class _DistributionChartWidgetState extends State<DistributionChartWidget> {
                     ],
                   ),
                 ),
-                if (canToggleScale)
+                if (spec.canToggleActualScale)
                   ActionChip(
                     visualDensity: VisualDensity.compact,
                     label: Text(_showActualScale ? 'Show Z/T' : 'Show Values'),
@@ -134,7 +121,7 @@ class _DistributionChartWidgetState extends State<DistributionChartWidget> {
               width: double.infinity,
               child: CustomPaint(
                 painter: DistributionPainter(
-                  result: widget.result,
+                  spec: spec,
                   showActualScale: _showActualScale,
                   axisColor: colorScheme.outline,
                   curveColor: colorScheme.primary,

@@ -1,10 +1,12 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../core/math/chi_square_dist.dart';
-import '../../core/models/ci_result.dart';
-import '../chart_visualizer/distribution_chart_widget.dart';
-import '../chart_visualizer/step_by_step_card.dart';
-import '../navigation/app_shell.dart';
+import 'package:prob/features/solution_steps/solution_guide_spec.dart';
+import 'package:prob/features/solution_steps/solution_steps_screen.dart';
+import '../../core/widgets/charts/distribution_chart_widget.dart';
+import '../../core/widgets/confidence_interval_bar.dart';
+import '../../core/widgets/responsive_calc_layout.dart';
+import '../../core/widgets/stat_result_row.dart';
+import '../../domain/entities/ci_result.dart';
+import '../../domain/usecases/ci/calculate_variance_ci.dart';
 
 class VarianceCiScreen extends StatefulWidget {
   const VarianceCiScreen({super.key});
@@ -16,7 +18,7 @@ class VarianceCiScreen extends StatefulWidget {
 class _VarianceCiScreenState extends State<VarianceCiScreen> {
   bool _isRawData = false;
   bool _isVarianceInput = false;
-  bool _useLectureApprox = false; // تقريب المحاضرة الثانية عند df > 30
+  bool _useLectureApprox = false;
   double _confidenceLevel = 0.95;
 
   final _nCtrl = TextEditingController(text: '30');
@@ -63,95 +65,32 @@ class _VarianceCiScreenState extends State<VarianceCiScreen> {
   void _calculate() {
     setState(() => _errorMessage = null);
     try {
-      int n;
-      double s2;
-      final List<String> steps = [];
-
+      final CiResult computed;
       if (_isRawData) {
         final values = _rawCtrl.text
             .split(RegExp(r'[,\s]+'))
             .where((e) => e.trim().isNotEmpty)
             .map(double.parse)
             .toList();
-        if (values.length < 2) throw Exception('أدخل قيمتين على الأقل.');
-        n = values.length;
-        final mean = values.reduce((a, b) => a + b) / n;
-        s2 =
-            values.fold(0.0, (sum, x) => sum + math.pow(x - mean, 2)) / (n - 1);
-        steps.add(
-          'From $n raw values: X̄ = ${mean.toStringAsFixed(4)}, Sample Variance s² = ${s2.toStringAsFixed(5)}',
+        computed = CalculateVarianceCi.fromRawValues(
+          values: values,
+          confidenceLevel: _confidenceLevel,
+          useLectureNormalApprox: _useLectureApprox,
         );
       } else {
-        n = int.parse(_nCtrl.text.trim());
-        final val = double.parse(_sCtrl.text.trim());
-        if (n < 2 || val <= 0) throw Exception('تأكد أن n ≥ 2 والقيمة > 0.');
-        s2 = _isVarianceInput ? val : val * val;
-        steps.add(
-          'Given: n = $n ⇒ df = n - 1 = ${n - 1}, s² = ${s2.toStringAsFixed(5)}',
+        computed = CalculateVarianceCi.fromSummary(
+          n: int.parse(_nCtrl.text.trim()),
+          value: double.parse(_sCtrl.text.trim()),
+          isVarianceInput: _isVarianceInput,
+          confidenceLevel: _confidenceLevel,
+          useLectureNormalApprox: _useLectureApprox,
         );
       }
-
-      final df = n - 1;
-      final alpha = 1.0 - _confidenceLevel;
-      final alphaOverTwo = alpha / 2.0;
-
-      final chiRight = ChiSquareDist.criticalChiSquare(
-        alphaOverTwo,
-        df,
-        useLectureNormalApprox: _useLectureApprox,
-      );
-      final chiLeft = ChiSquareDist.criticalChiSquare(
-        1.0 - alphaOverTwo,
-        df,
-        useLectureNormalApprox: _useLectureApprox,
-      );
-
-      final double lclVar = (df * s2) / chiRight;
-      final double uclVar = (df * s2) / chiLeft;
-      final double lclStd = math.sqrt(lclVar);
-      final double uclStd = math.sqrt(uclVar);
-
-      steps.add(
-        'α = ${alpha.toStringAsFixed(3)} ⇒ α/2 = ${alphaOverTwo.toStringAsFixed(4)} and 1 - α/2 = ${(1 - alphaOverTwo).toStringAsFixed(4)}',
-      );
-      steps.add(
-        'Critical Values (df = $df): χ²_(${alphaOverTwo.toStringAsFixed(4)}, $df) = ${chiRight.toStringAsFixed(3)},  χ²_(${(1 - alphaOverTwo).toStringAsFixed(4)}, $df) = ${chiLeft.toStringAsFixed(3)}',
-      );
-      steps.add(
-        'Law: [ (n - 1)s² / χ²_(α/2, df) ] < σ² < [ (n - 1)s² / χ²_(1 - α/2, df) ]',
-      );
-      steps.add(
-        'Substitution: [ ($df × ${s2.toStringAsFixed(4)}) / ${chiRight.toStringAsFixed(3)} ] < σ² < [ ($df × ${s2.toStringAsFixed(4)}) / ${chiLeft.toStringAsFixed(3)} ]',
-      );
-      steps.add(
-        'Variance CI: ${lclVar.toStringAsFixed(4)} < σ² < ${uclVar.toStringAsFixed(4)}  ⇒  Std Dev CI: ${lclStd.toStringAsFixed(4)} < σ < ${uclStd.toStringAsFixed(4)}',
-      );
-
-      setState(() {
-        _result = CiResult(
-          title:
-              '${(_confidenceLevel * 100).toStringAsFixed(0)}% CI for Variance (σ²) & Std Dev (σ)',
-          methodUsed: _useLectureApprox && df > 30
-              ? 'Chi-Square Normal Approx (df = $df > 30)'
-              : 'Chi-Square Distribution — χ²(df = $df)',
-          distType: DistributionType.chiSquare,
-          degreesOfFreedom: df,
-          alpha: alpha,
-          pointEstimate: s2,
-          lowerBound: lclVar,
-          upperBound: uclVar,
-          leftCritical: chiLeft,
-          rightCritical: chiRight,
-          secondaryLabel: 'Std Dev CI (σ)',
-          secondaryValue:
-              '${lclStd.toStringAsFixed(4)} < σ < ${uclStd.toStringAsFixed(4)}',
-          steps: steps,
-        );
-      });
+      setState(() => _result = computed);
     } catch (e) {
-      setState(
-        () => _errorMessage = e.toString().replaceFirst('Exception: ', ''),
-      );
+      setState(() {
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
     }
   }
 
@@ -326,39 +265,48 @@ class _VarianceCiScreenState extends State<VarianceCiScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _row(
-                  'Sample Variance (s²)',
-                  res.pointEstimate.toStringAsFixed(5),
+                ConfidenceIntervalBar(
+                  parameterSymbol: res.parameterSymbol,
+                  lowerBound: res.lowerBound,
+                  pointEstimate: res.pointEstimate,
+                  upperBound: res.upperBound,
                 ),
-                _row(
-                  'χ²_(1 - α/2, df) [Left]',
-                  res.leftCritical.toStringAsFixed(3),
+                const SizedBox(height: 12),
+                StatResultRow(
+                  label: 'Sample Variance (s²)',
+                  value: res.pointEstimate.toStringAsFixed(5),
                 ),
-                _row(
-                  'χ²_(α/2, df) [Right]',
-                  res.rightCritical.toStringAsFixed(3),
+                StatResultRow(
+                  label: 'χ²_(1 - α/2, df) [Left]',
+                  value: res.leftCritical.toStringAsFixed(3),
                 ),
-                _row(res.secondaryLabel!, res.secondaryValue!),
+                StatResultRow(
+                  label: 'χ²_(α/2, df) [Right]',
+                  value: res.rightCritical.toStringAsFixed(3),
+                ),
+                StatResultRow(
+                  label: res.secondaryLabel!,
+                  value: res.secondaryValue!,
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-        StepByStepCard(steps: res.steps),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  SolutionStepsScreen(guide: SolutionGuideSpec.fromCi(res)),
+            ),
+          ),
+          icon: const Icon(Icons.school_outlined),
+          label: const Text('Show Laws & Step-by-Step Solution'),
+        ),
         const SizedBox(height: 12),
-        DistributionChartWidget(result: res),
+        DistributionChartWidget(spec: res.toPlotSpec()),
       ],
     );
   }
-
-  Widget _row(String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k),
-        SelectableText(v, style: const TextStyle(fontWeight: FontWeight.bold)),
-      ],
-    ),
-  );
 }

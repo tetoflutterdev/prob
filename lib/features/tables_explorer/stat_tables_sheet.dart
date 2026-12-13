@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../core/math/chi_square_dist.dart';
-import '../../core/math/fisher_f_dist.dart';
-import '../../core/math/normal_dist.dart';
-import '../../core/math/student_t_dist.dart';
-
+import '../../domain/math/chi_square_dist.dart';
+import '../../domain/math/fisher_f_dist.dart';
+import '../../domain/math/normal_dist.dart';
+import '../../domain/math/student_t_dist.dart';
 class StatTablesSheet extends StatefulWidget {
   const StatTablesSheet({super.key});
 

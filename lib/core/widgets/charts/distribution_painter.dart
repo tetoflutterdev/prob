@@ -1,21 +1,21 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../core/math/chi_square_dist.dart';
-import '../../core/math/fisher_f_dist.dart';
-import '../../core/math/normal_dist.dart';
-import '../../core/math/student_t_dist.dart';
-import '../../core/models/ci_result.dart';
-import '../../core/theme/app_theme.dart';
+import '../../../domain/entities/distribution_plot_spec.dart';
+import '../../../domain/math/chi_square_dist.dart';
+import '../../../domain/math/fisher_f_dist.dart';
+import '../../../domain/math/normal_dist.dart';
+import '../../../domain/math/student_t_dist.dart';
+import '../../theme/app_theme.dart';
 
 class DistributionPainter extends CustomPainter {
-  final CiResult result;
+  final DistributionPlotSpec spec;
   final bool showActualScale;
   final Color axisColor;
   final Color curveColor;
   final Color textColor;
 
   DistributionPainter({
-    required this.result,
+    required this.spec,
     this.showActualScale = true,
     required this.axisColor,
     required this.curveColor,
@@ -23,22 +23,22 @@ class DistributionPainter extends CustomPainter {
   });
 
   bool get _isPositiveOnly =>
-      result.distType == DistributionType.chiSquare ||
-      result.distType == DistributionType.fisherF;
+      spec.distType == DistributionType.chiSquare ||
+      spec.distType == DistributionType.fisherF;
 
   double _pdf(double x) {
-    switch (result.distType) {
+    switch (spec.distType) {
       case DistributionType.normal:
         return NormalDist.pdf(x);
       case DistributionType.studentT:
-        return StudentTDist.pdf(x, result.degreesOfFreedom);
+        return StudentTDist.pdf(x, spec.degreesOfFreedom);
       case DistributionType.chiSquare:
-        return ChiSquareDist.pdf(x, result.degreesOfFreedom);
+        return ChiSquareDist.pdf(x, spec.degreesOfFreedom);
       case DistributionType.fisherF:
         return FisherFDist.pdf(
           x,
-          result.degreesOfFreedom,
-          result.degreesOfFreedom2,
+          spec.degreesOfFreedom,
+          spec.degreesOfFreedom2,
         );
     }
   }
@@ -57,35 +57,40 @@ class DistributionPainter extends CustomPainter {
     double minX;
     double maxX;
 
-    if (result.distType == DistributionType.chiSquare) {
+    if (spec.distType == DistributionType.chiSquare) {
       minX = 0.0;
-      final df = result.degreesOfFreedom.toDouble();
+      final df = spec.degreesOfFreedom.toDouble();
       final stdRange = df + 4.0 * math.sqrt(2.0 * df);
-      final critRange = result.rightCritical.isFinite
-          ? result.rightCritical * 1.25
+      final critRange = spec.rightCritical.isFinite
+          ? spec.rightCritical * 1.25
           : 10.0;
-      maxX = math.max(10.0, math.max(stdRange, critRange));
-    } else if (result.distType == DistributionType.fisherF) {
+      final testRange =
+          (spec.testStatistic != null && spec.testStatistic!.isFinite)
+          ? spec.testStatistic! * 1.25
+          : 10.0;
+      maxX = math.max(10.0, math.max(stdRange, math.max(critRange, testRange)));
+    } else if (spec.distType == DistributionType.fisherF) {
       minX = 0.0;
-      final critRange = result.rightCritical.isFinite
-          ? result.rightCritical * 1.35
+      final critRange = spec.rightCritical.isFinite
+          ? spec.rightCritical * 1.35
           : 5.0;
-      final testRange = (result.testValue != null && result.testValue!.isFinite)
-          ? result.testValue! * 1.35
+      final testRange =
+          (spec.testStatistic != null && spec.testStatistic!.isFinite)
+          ? spec.testStatistic! * 1.35
           : 5.0;
       maxX = math.max(5.0, math.max(critRange, testRange));
     } else {
       double extreme = 3.8;
-      if (result.leftCritical.isFinite) {
-        extreme = math.max(extreme, result.leftCritical.abs() * 1.3);
+      if (spec.leftCritical.isFinite) {
+        extreme = math.max(extreme, spec.leftCritical.abs() * 1.3);
       }
-      if (result.rightCritical.isFinite) {
-        extreme = math.max(extreme, result.rightCritical.abs() * 1.3);
+      if (spec.rightCritical.isFinite) {
+        extreme = math.max(extreme, spec.rightCritical.abs() * 1.3);
       }
-      if (result.testValue != null && result.testValue!.isFinite) {
+      if (spec.testStatistic != null && spec.testStatistic!.isFinite) {
         extreme = math.max(
           extreme,
-          math.min(6.0, result.testValue!.abs() * 1.2),
+          math.min(6.5, spec.testStatistic!.abs() * 1.2),
         );
       }
       minX = -extreme;
@@ -95,7 +100,7 @@ class DistributionPainter extends CustomPainter {
     const int samples = 240;
     double maxY = 0.0;
     final double startX = _isPositiveOnly
-        ? (result.degreesOfFreedom <= 2 ? 0.08 : 0.0)
+        ? (spec.degreesOfFreedom <= 2 ? 0.08 : 0.0)
         : minX;
 
     for (int i = 0; i <= samples; i++) {
@@ -134,18 +139,18 @@ class DistributionPainter extends CustomPainter {
       );
     }
 
-    final double leftBound = result.leftCritical.isFinite
-        ? result.leftCritical
+    final double leftBound = spec.leftCritical.isFinite
+        ? spec.leftCritical
         : minX;
-    final double rightBound = result.rightCritical.isFinite
-        ? result.rightCritical
+    final double rightBound = spec.rightCritical.isFinite
+        ? spec.rightCritical
         : maxX;
 
-    if (result.leftCritical.isFinite) {
+    if (spec.leftCritical.isFinite) {
       fillRegion(startX, leftBound, AppTheme.rejectTailColor);
     }
     fillRegion(leftBound, rightBound, AppTheme.acceptRegionColor);
-    if (result.rightCritical.isFinite) {
+    if (spec.rightCritical.isFinite) {
       fillRegion(rightBound, maxX, AppTheme.rejectTailColor);
     }
 
@@ -191,9 +196,8 @@ class DistributionPainter extends CustomPainter {
 
     final bool useActual =
         showActualScale &&
-        result.testValue == null &&
-        !result.isSampleSizeMode &&
-        !_isPositiveOnly;
+        spec.canToggleActualScale &&
+        spec.pointEstimate != null;
 
     if (_isPositiveOnly) {
       canvas.drawLine(
@@ -220,9 +224,7 @@ class DistributionPainter extends CustomPainter {
         size.width,
         isBold: true,
       );
-      final axisSymbol = result.distType == DistributionType.fisherF
-          ? 'F'
-          : 'χ²';
+      final axisSymbol = spec.distType == DistributionType.fisherF ? 'F' : 'χ²';
       _drawAxisLabel(
         canvas,
         axisSymbol,
@@ -241,7 +243,7 @@ class DistributionPainter extends CustomPainter {
           ..color = axisColor.withAlpha(140),
       );
       final centerLabel = useActual
-          ? result.pointEstimate.toStringAsFixed(2)
+          ? spec.pointEstimate!.toStringAsFixed(2)
           : '0';
       _drawAxisLabel(
         canvas,
@@ -280,11 +282,11 @@ class DistributionPainter extends CustomPainter {
       );
     }
 
-    drawCriticalLine(result.leftCritical, boundVal: result.lowerBound);
-    drawCriticalLine(result.rightCritical, boundVal: result.upperBound);
+    drawCriticalLine(spec.leftCritical, boundVal: spec.actualLowerBound);
+    drawCriticalLine(spec.rightCritical, boundVal: spec.actualUpperBound);
 
-    if (result.testValue != null && result.testValue!.isFinite) {
-      final clampedTest = result.testValue!.clamp(minX, maxX);
+    if (spec.testStatistic != null && spec.testStatistic!.isFinite) {
+      final clampedTest = spec.testStatistic!.clamp(minX, maxX);
       final px = toPixelX(clampedTest);
       canvas.drawLine(
         Offset(px, topPad),
@@ -300,7 +302,7 @@ class DistributionPainter extends CustomPainter {
       );
       _drawAxisLabel(
         canvas,
-        'Val=${result.testValue!.toStringAsFixed(2)}',
+        'Stat=${spec.testStatistic!.toStringAsFixed(2)}',
         px,
         topPad - 18,
         size.width,
@@ -340,7 +342,7 @@ class DistributionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant DistributionPainter oldDelegate) {
-    return oldDelegate.result != result ||
+    return oldDelegate.spec != spec ||
         oldDelegate.curveColor != curveColor ||
         oldDelegate.showActualScale != showActualScale;
   }

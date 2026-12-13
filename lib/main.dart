@@ -14,7 +14,6 @@ class StatisticsApp extends StatelessWidget {
     return MaterialApp(
       title: 'HUE Statistics',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
       home: const AppShell(),

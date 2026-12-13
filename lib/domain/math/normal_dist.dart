@@ -92,31 +92,5 @@ class NormalDist {
     return sign * y;
   }
 
-  /// دالة مساعدة لحساب ln(Gamma(z)) باستخدام تقريب Lanczos
-  static double logGamma(double z) {
-    const coeffs = [
-      0.99999999999980993,
-      676.5203681218851,
-      -1259.1392167224028,
-      771.32342877765313,
-      -176.61502916214059,
-      12.507343278686905,
-      -0.13857109526572012,
-      9.9843695780195716e-6,
-      1.5056327351493116e-7,
-    ];
-    if (z < 0.5) {
-      return math.log(math.pi / math.sin(math.pi * z)) - logGamma(1.0 - z);
-    }
-    z -= 1.0;
-    double x = coeffs[0];
-    for (int i = 1; i < coeffs.length; i++) {
-      x += coeffs[i] / (z + i);
-    }
-    final t = z + 7.5;
-    return 0.5 * math.log(2.0 * math.pi) +
-        (z + 0.5) * math.log(t) -
-        t +
-        math.log(x);
-  }
+  
 }

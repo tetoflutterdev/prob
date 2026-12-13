@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import '../hypothesis_test/hypothesis_screen.dart';
 import '../mean_ci/mean_ci_screen.dart';
 import '../probability_sampling/probability_sampling_screen.dart';
@@ -36,18 +37,30 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width >= 820;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldAccent = isDark ? AppTheme.imperialGold : AppTheme.burnishedGold;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('HUE Statistics & CI Visualizer'),
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.auto_graph_rounded, color: goldAccent, size: 22),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text(
+                'HUE Statistics & CI',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.tonalIcon(
+            child: OutlinedButton.icon(
               onPressed: _openTablesExplorer,
-              icon: const Icon(Icons.table_chart_outlined, size: 18),
+              icon: const Icon(Icons.table_chart_outlined, size: 17),
               label: const Text('Tables'),
             ),
           ),
@@ -71,85 +84,72 @@ class _AppShellState extends State<AppShell> {
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.pie_chart_outline),
-                  label: Text('Proportion (P)'),
+                  selectedIcon: Icon(Icons.pie_chart),
+                  label: Text('Prop (P)'),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.rule),
+                  icon: Icon(Icons.rule_outlined),
+                  selectedIcon: Icon(Icons.rule),
                   label: Text('Hypothesis'),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.analytics_outlined),
-                  label: Text('Prob & F'),
+                  selectedIcon: Icon(Icons.analytics),
+                  label: Text('Prob & ANOVA'),
                 ),
               ],
             ),
-          if (isDesktop) const VerticalDivider(width: 1),
+          if (isDesktop)
+            VerticalDivider(width: 1, color: goldAccent.withAlpha(80)),
           Expanded(child: _screens[_selectedIndex]),
         ],
       ),
       bottomNavigationBar: isDesktop
           ? null
-          : NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.functions),
-                  label: 'Mean',
+          : Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: goldAccent.withAlpha(140), width: 1.2),
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.show_chart),
-                  label: 'Variance',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.pie_chart_outline),
-                  label: 'Prob',
-                ),
-                NavigationDestination(icon: Icon(Icons.rule), label: 'Hypo'),
-                NavigationDestination(
-                  icon: Icon(Icons.analytics_outlined),
-                  label: 'Prob/F',
-                ),
-              ],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(isDark ? 110 : 20),
+                    blurRadius: 12,
+                    offset: const Offset(0, -3),
+                  ),
+                ],
+              ),
+              child: NavigationBar(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: (i) =>
+                    setState(() => _selectedIndex = i),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.functions),
+                    label: 'Mean μ',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.show_chart),
+                    label: 'Var σ²',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.pie_chart_outline),
+                    selectedIcon: Icon(Icons.pie_chart),
+                    label: 'Prop P',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.rule_outlined),
+                    selectedIcon: Icon(Icons.rule),
+                    label: 'Test H₀',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.analytics_outlined),
+                    selectedIcon: Icon(Icons.analytics),
+                    label: 'ANOVA',
+                  ),
+                ],
+              ),
             ),
-    );
-  }
-}
-
-class ResponsiveCalcLayout extends StatelessWidget {
-  final Widget inputSection;
-  final Widget resultAndChartSection;
-
-  const ResponsiveCalcLayout({
-    super.key,
-    required this.inputSection,
-    required this.resultAndChartSection,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (width >= 960) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 5, child: inputSection),
-            const SizedBox(width: 20),
-            Expanded(flex: 6, child: resultAndChartSection),
-          ],
-        ),
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        inputSection,
-        const SizedBox(height: 16),
-        resultAndChartSection,
-      ],
     );
   }
 }

@@ -1,11 +1,12 @@
-enum DistributionType { normal, studentT, chiSquare, fisherF }
+import 'distribution_plot_spec.dart';
 
 class CiResult {
   final String title;
+  final String parameterSymbol; // 'μ', 'σ²', 'P', 'n'
   final String methodUsed;
   final DistributionType distType;
   final int degreesOfFreedom;
-  final int degreesOfFreedom2;
+  final double confidenceLevel;
   final double alpha;
 
   final double pointEstimate;
@@ -15,9 +16,9 @@ class CiResult {
 
   final double leftCritical;
   final double rightCritical;
-  final double? testValue;
+
   final bool isSampleSizeMode;
-  final bool isProbabilityMode;
+  final double? exactSampleSize;
 
   final String? secondaryLabel;
   final String? secondaryValue;
@@ -25,10 +26,11 @@ class CiResult {
 
   const CiResult({
     required this.title,
+    required this.parameterSymbol,
     required this.methodUsed,
     required this.distType,
     this.degreesOfFreedom = 1,
-    this.degreesOfFreedom2 = 1,
+    required this.confidenceLevel,
     required this.alpha,
     required this.pointEstimate,
     required this.lowerBound,
@@ -36,11 +38,28 @@ class CiResult {
     this.standardError,
     required this.leftCritical,
     required this.rightCritical,
-    this.testValue,
     this.isSampleSizeMode = false,
-    this.isProbabilityMode = false,
+    this.exactSampleSize,
     this.secondaryLabel,
     this.secondaryValue,
     this.steps = const [],
   });
+
+  DistributionPlotSpec toPlotSpec() {
+    final isSymmetricNormalOrT =
+        distType == DistributionType.normal ||
+        distType == DistributionType.studentT;
+
+    return DistributionPlotSpec(
+      distType: distType,
+      degreesOfFreedom: degreesOfFreedom,
+      alpha: alpha,
+      leftCritical: leftCritical,
+      rightCritical: rightCritical,
+      canToggleActualScale: !isSampleSizeMode && isSymmetricNormalOrT,
+      pointEstimate: pointEstimate,
+      actualLowerBound: lowerBound,
+      actualUpperBound: upperBound,
+    );
+  }
 }

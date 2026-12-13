@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:prob/domain/math/special_functions.dart';
+
 class FisherFDist {
   /// دالة كثافة الاحتمال لتوزيع فيشر F(d1, d2) عند x > 0
   static double pdf(double x, int d1, int d2) {
@@ -16,7 +18,7 @@ class FisherFDist {
   static double cdf(double x, int d1, int d2) {
     if (x <= 0) return 0.0;
     final z = (d1 * x) / (d1 * x + d2);
-    return _regularizedIncompleteBeta(z, d1 / 2.0, d2 / 2.0);
+    return SpecialFunctions.regularizedIncompleteBeta(z, d1 / 2.0, d2 / 2.0);
   }
 
   /// احتمال الذيل الأيمن P(F > x)
@@ -69,57 +71,5 @@ class FisherFDist {
       ser += coeffs[j] / y;
     }
     return -tmp + math.log(2.5066282746310005 * ser / x);
-  }
-
-  static double _regularizedIncompleteBeta(double x, double a, double b) {
-    if (x <= 0.0) return 0.0;
-    if (x >= 1.0) return 1.0;
-
-    final bt = math.exp(
-      _logGamma(a + b) - _logGamma(a) - _logGamma(b) + a * math.log(x) + b * math.log(1.0 - x),
-    );
-
-    if (x < (a + 1.0) / (a + b + 2.0)) {
-      return bt * _betaContinuedFraction(x, a, b) / a;
-    } else {
-      return 1.0 - bt * _betaContinuedFraction(1.0 - x, b, a) / b;
-    }
-  }
-
-  static double _betaContinuedFraction(double x, double a, double b) {
-    const int maxIter = 200;
-    const double eps = 3.0e-12;
-    const double fpMin = 1.0e-30;
-
-    final qab = a + b;
-    final qap = a + 1.0;
-    final qam = a - 1.0;
-    double c = 1.0;
-    double d = 1.0 - qab * x / qap;
-    if (d.abs() < fpMin) d = fpMin;
-    d = 1.0 / d;
-    double h = d;
-
-    for (int m = 1; m <= maxIter; m++) {
-      final m2 = 2 * m;
-      double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
-      d = 1.0 + aa * d;
-      if (d.abs() < fpMin) d = fpMin;
-      c = 1.0 + aa / c;
-      if (c.abs() < fpMin) c = fpMin;
-      d = 1.0 / d;
-      h *= d * c;
-
-      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
-      d = 1.0 + aa * d;
-      if (d.abs() < fpMin) d = fpMin;
-      c = 1.0 + aa / c;
-      if (c.abs() < fpMin) c = fpMin;
-      d = 1.0 / d;
-      final del = d * c;
-      h *= del;
-      if ((del - 1.0).abs() < eps) break;
-    }
-    return h;
   }
 }

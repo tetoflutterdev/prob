@@ -1,10 +1,12 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../core/math/normal_dist.dart';
-import '../../core/models/ci_result.dart';
-import '../chart_visualizer/distribution_chart_widget.dart';
-import '../chart_visualizer/step_by_step_card.dart';
-import '../navigation/app_shell.dart';
+import 'package:prob/features/solution_steps/solution_guide_spec.dart';
+import 'package:prob/features/solution_steps/solution_steps_screen.dart';
+import '../../core/widgets/charts/distribution_chart_widget.dart';
+import '../../core/widgets/confidence_interval_bar.dart';
+import '../../core/widgets/responsive_calc_layout.dart';
+import '../../core/widgets/stat_result_row.dart';
+import '../../domain/entities/ci_result.dart';
+import '../../domain/usecases/ci/calculate_proportion_ci.dart';
 
 enum _PropMode { countX, directP, sampleSize }
 
@@ -67,104 +69,35 @@ class _ProportionCiScreenState extends State<ProportionCiScreen> {
   void _calculate() {
     setState(() => _errorMessage = null);
     try {
-      final alpha = 1.0 - _confidenceLevel;
-      final alphaOverTwo = alpha / 2.0;
-      final zCrit = NormalDist.criticalZ(alphaOverTwo);
-
-      if (_mode == _PropMode.sampleSize) {
-        final pEst = double.parse(_pHatCtrl.text.trim());
-        final e = double.parse(_errorCtrl.text.trim());
-        if (pEst <= 0 || pEst >= 1 || e <= 0) {
-          throw Exception('تأكد أن P̂ بين 0 و 1، وهامش الخطأ e > 0.');
-        }
-        final exactN = pEst * (1.0 - pEst) * math.pow(zCrit / e, 2);
-        final reqN = exactN.ceil();
-
-        setState(() {
-          _result = CiResult(
-            title: 'Required Sample Size (n) for Proportion',
-            methodUsed: 'Sample Size Formula — n = P̂(1 - P̂) · (Z_(α/2) / e)²',
-            distType: DistributionType.normal,
-            alpha: alpha,
-            pointEstimate: reqN.toDouble(),
-            lowerBound: -zCrit,
-            upperBound: zCrit,
-            leftCritical: -zCrit,
-            rightCritical: zCrit,
-            isSampleSizeMode: true,
-            secondaryLabel: 'Exact Value',
-            secondaryValue: exactN.toStringAsFixed(2),
-            steps: [
-              'Given: P̂ = $pEst, Margin of Error (e) = $e, Z_(${alphaOverTwo.toStringAsFixed(4)}) = ${zCrit.toStringAsFixed(4)}',
-              'Law: n = P̂(1 - P̂) · (Z_(α/2) / e)²',
-              'Substitution: n = $pEst × ${(1 - pEst).toStringAsFixed(2)} × (${zCrit.toStringAsFixed(3)} / $e)² = ${exactN.toStringAsFixed(2)}',
-              'Required Sample Size (rounded up): n = $reqN',
-            ],
+      final CiResult computed;
+      switch (_mode) {
+        case _PropMode.sampleSize:
+          computed = CalculateProportionCi.requiredSampleSize(
+            pEstimate: double.parse(_pHatCtrl.text.trim()),
+            marginOfError: double.parse(_errorCtrl.text.trim()),
+            confidenceLevel: _confidenceLevel,
           );
-        });
-        return;
+          break;
+        case _PropMode.countX:
+          computed = CalculateProportionCi.fromCount(
+            x: int.parse(_xCtrl.text.trim()),
+            n: int.parse(_nCtrl.text.trim()),
+            confidenceLevel: _confidenceLevel,
+          );
+          break;
+        case _PropMode.directP:
+          computed = CalculateProportionCi.fromProportion(
+            pHat: double.parse(_pHatCtrl.text.trim()),
+            n: int.parse(_nCtrl.text.trim()),
+            confidenceLevel: _confidenceLevel,
+          );
+          break;
       }
-
-      final n = int.parse(_nCtrl.text.trim());
-      if (n <= 0) throw Exception('حجم العينة n يجب أن يكون أكبر من الصفر.');
-
-      double pHat;
-      final List<String> steps = [];
-      if (_mode == _PropMode.countX) {
-        final x = double.parse(_xCtrl.text.trim());
-        if (x < 0 || x > n) throw Exception('قيمة X يجب أن تكون بين 0 و n.');
-        pHat = x / n;
-        steps.add(
-          'Sample Proportion: P̂ = X / n = $x / $n = ${pHat.toStringAsFixed(4)}',
-        );
-      } else {
-        pHat = double.parse(_pHatCtrl.text.trim());
-        if (pHat <= 0 || pHat >= 1) {
-          throw Exception('نسبة العينة P̂ يجب أن تكون بين 0 و 1.');
-        }
-        steps.add('Given: n = $n, P̂ = $pHat');
-      }
-
-      final se = math.sqrt((pHat * (1.0 - pHat)) / n);
-      final margin = zCrit * se;
-      final lcl = (pHat - margin).clamp(0.0, 1.0);
-      final ucl = (pHat + margin).clamp(0.0, 1.0);
-
-      steps.add(
-        'Critical Value: Z_(${alphaOverTwo.toStringAsFixed(4)}) = ${zCrit.toStringAsFixed(4)}',
-      );
-      steps.add(
-        'Law: P̂ - Z_(α/2) · √[ P̂(1 - P̂) / n ] < P < P̂ + Z_(α/2) · √[ P̂(1 - P̂) / n ]',
-      );
-      steps.add(
-        'Substitution: ${pHat.toStringAsFixed(4)} ± ${zCrit.toStringAsFixed(3)} × ${se.toStringAsFixed(5)} = ${pHat.toStringAsFixed(4)} ± ${margin.toStringAsFixed(4)}',
-      );
-      steps.add(
-        'Result: ${lcl.toStringAsFixed(4)} < P < ${ucl.toStringAsFixed(4)}',
-      );
-
-      setState(() {
-        _result = CiResult(
-          title:
-              '${(_confidenceLevel * 100).toStringAsFixed(0)}% Confidence Interval for Proportion (P)',
-          methodUsed: 'Z-Approximation for Population Proportion',
-          distType: DistributionType.normal,
-          alpha: alpha,
-          pointEstimate: pHat,
-          lowerBound: lcl,
-          upperBound: ucl,
-          standardError: se,
-          leftCritical: -zCrit,
-          rightCritical: zCrit,
-          secondaryLabel: 'Critical Z_(α/2)',
-          secondaryValue: '±${zCrit.toStringAsFixed(4)}',
-          steps: steps,
-        );
-      });
+      setState(() => _result = computed);
     } catch (e) {
-      setState(
-        () => _errorMessage = e.toString().replaceFirst('Exception: ', ''),
-      );
+      setState(() {
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
     }
   }
 
@@ -351,40 +284,54 @@ class _ProportionCiScreenState extends State<ProportionCiScreen> {
                     ),
                   ),
                 ),
+                if (!res.isSampleSizeMode) ...[
+                  const SizedBox(height: 12),
+                  ConfidenceIntervalBar(
+                    parameterSymbol: res.parameterSymbol,
+                    lowerBound: res.lowerBound,
+                    pointEstimate: res.pointEstimate,
+                    upperBound: res.upperBound,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (!res.isSampleSizeMode) ...[
-                  _row(
-                    'Sample Proportion (P̂)',
-                    res.pointEstimate.toStringAsFixed(4),
+                  StatResultRow(
+                    label: 'Sample Proportion (P̂)',
+                    value: res.pointEstimate.toStringAsFixed(4),
                   ),
-                  _row(res.secondaryLabel!, res.secondaryValue!),
-                  _row(
-                    'Standard Error (SE)',
-                    res.standardError!.toStringAsFixed(4),
+                  StatResultRow(
+                    label: res.secondaryLabel!,
+                    value: res.secondaryValue!,
+                  ),
+                  StatResultRow(
+                    label: 'Standard Error (SE)',
+                    value: res.standardError!.toStringAsFixed(4),
                   ),
                 ] else ...[
-                  _row(res.secondaryLabel!, res.secondaryValue!),
+                  StatResultRow(
+                    label: res.secondaryLabel!,
+                    value: res.secondaryValue!,
+                  ),
                 ],
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-        StepByStepCard(steps: res.steps),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  SolutionStepsScreen(guide: SolutionGuideSpec.fromCi(res)),
+            ),
+          ),
+          icon: const Icon(Icons.school_outlined),
+          label: const Text('Show Laws & Step-by-Step Solution'),
+        ),
         const SizedBox(height: 12),
-        DistributionChartWidget(result: res),
+        DistributionChartWidget(spec: res.toPlotSpec()),
       ],
     );
   }
-
-  Widget _row(String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k),
-        SelectableText(v, style: const TextStyle(fontWeight: FontWeight.bold)),
-      ],
-    ),
-  );
 }

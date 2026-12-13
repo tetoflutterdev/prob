@@ -75,10 +75,10 @@ class NativeSplashOverlay(
 
         // ترتيب الإضافة للتحكم في العمق (Z-Index): الخلفية (1, 5) ثم الوسطى (2, 4) وأخيراً الأمامية (3)
         val orderedLayers = listOf(
-            AvatarLayerSpec(R.drawable.avatar_1, 0.15f, 0.85f, 150L, 6f),
+            AvatarLayerSpec(R.drawable.mazin, 0.15f, 0.85f, 150L, 6f),
             AvatarLayerSpec(R.drawable.avatar_5, 0.85f, 0.85f, 150L, 6f),
-            AvatarLayerSpec(R.drawable.avatar_2, 0.32f, 0.95f, 350L, 11f),
-            AvatarLayerSpec(R.drawable.avatar_4, 0.68f, 0.95f, 350L, 11f),
+            AvatarLayerSpec(R.drawable.mohamad, 0.32f, 0.95f, 350L, 11f),
+            AvatarLayerSpec(R.drawable.karim, 0.68f, 0.95f, 350L, 11f),
             AvatarLayerSpec(R.drawable.avatar_3, 0.50f, 1.15f, 550L, 16f)
         )
 
@@ -215,7 +215,7 @@ class NativeSplashOverlay(
         private val destRect = RectF()
         private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E0E0E0")
+            color = Color.parseColor("#D4AF37")
             style = Paint.Style.FILL
         }
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
