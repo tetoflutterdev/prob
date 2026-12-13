@@ -76,7 +76,7 @@ class NativeSplashOverlay(
         // ترتيب الإضافة للتحكم في العمق (Z-Index): الخلفية (1, 5) ثم الوسطى (2, 4) وأخيراً الأمامية (3)
         val orderedLayers = listOf(
             AvatarLayerSpec(R.drawable.mazin, 0.15f, 0.85f, 150L, 6f),
-            AvatarLayerSpec(R.drawable.avatar_5, 0.85f, 0.85f, 150L, 6f),
+            AvatarLayerSpec(R.drawable.abdalla, 0.85f, 0.85f, 150L, 6f),
             AvatarLayerSpec(R.drawable.mohamad, 0.32f, 0.95f, 350L, 11f),
             AvatarLayerSpec(R.drawable.karim, 0.68f, 0.95f, 350L, 11f),
             AvatarLayerSpec(R.drawable.avatar_3, 0.50f, 1.15f, 550L, 16f)
